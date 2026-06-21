@@ -1,35 +1,132 @@
-import { Tabs } from 'expo-router';
-import React from 'react';
+import { Tabs } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { Platform, Pressable, StyleSheet, View, Text } from "react-native";
+import { COLORS } from "@/constants/theme";
+import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+const iconMap: Record<string, { icon: string; iconOutline: string; label: string }> = {
+  index: { icon: "home", iconOutline: "home-outline", label: "Feed" },
+  search: { icon: "search", iconOutline: "search-outline", label: "Search" },
+  saved: { icon: "bookmark", iconOutline: "bookmark-outline", label: "Saved" },
+  profile: { icon: "person", iconOutline: "person-outline", label: "Profile" },
+};
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+function CustomTabBar({ state, navigation }: BottomTabBarProps) {
+  const visibleRoutes = state.routes.filter((r) => r.name !== "edit-profile");
 
+  return (
+    <View style={styles.tabBarContainer}>
+      <View style={styles.tabBarBackground} />
+      <View style={styles.tabBarInner}>
+        {visibleRoutes.map((route) => {
+          const isFocused = state.routes[state.index].name === route.name;
+          const color = isFocused ? COLORS.primaryLight : COLORS.textMuted;
+          const { icon, iconOutline, label } = iconMap[route.name] ?? {};
+
+          return (
+            <Pressable
+              key={route.name}
+              style={styles.tabItem}
+              onPress={() => navigation.navigate(route.name)}
+            >
+              <Ionicons
+                name={(isFocused ? icon : iconOutline) as any}
+                size={22}
+                color={color}
+              />
+              <Text style={[styles.tabLabel, { color }]}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Pressable
+        style={styles.fab}
+        onPress={() => navigation.navigate("create")}
+      >
+        <View style={styles.fabInner}>
+          <Ionicons name="add" size={30} color="#fff" />
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
-        }}
-      />
+      }}
+      tabBar={(props) => <CustomTabBar {...props} />}
+    >
+      <Tabs.Screen name="index" options={{ title: "Feed" }} />
+      <Tabs.Screen name="search" options={{ title: "Search" }} />
+      <Tabs.Screen name="create" options={{ title: "Create" }} />
+      <Tabs.Screen name="saved" options={{ title: "Saved" }} />
+      <Tabs.Screen name="profile" options={{ title: "Profile" }} />
+      <Tabs.Screen name="notifications" options={{ href: null }} />
+      <Tabs.Screen name="edit-profile" options={{ href: null }} />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabBarContainer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: Platform.OS === "ios" ? 88 : 68,
+  },
+  tabBarBackground: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: COLORS.backgroundMid,
+    opacity: 0.96,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.surfaceBorder,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 0,
+  },
+  tabBarInner: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    paddingTop: 10,
+    paddingBottom: Platform.OS === "ios" ? 28 : 10,
+    paddingHorizontal: 8,
+  },
+  tabItem: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+  tabLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  fab: {
+    position: "absolute",
+    left: "50%",
+    marginLeft: -28,
+    bottom: Platform.OS === "ios" ? 34 : 16,
+  },
+  fabInner: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+});
