@@ -10,6 +10,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Modal,
 } from "react-native";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -17,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { uploadAvatar } from "@/lib/types/services/profileService";
+import { supabase } from "@/lib/supabase";
 import { CATEGORIES } from "@/types/database";
 import { COLORS } from "@/constants/theme";
 
@@ -38,6 +40,16 @@ export default function EditProfileScreen() {
   const [success, setSuccess] = useState(false);
   const [focusedField, setFocusedField] = useState<FieldKey | null>(null);
   const [showCuisineDropdown, setShowCuisineDropdown] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState(false);
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
 
   const userId = profile?.id ?? "";
 
@@ -95,6 +107,67 @@ export default function EditProfileScreen() {
     }
   }
 
+  async function handleChangePassword() {
+    setPasswordError(null);
+    setPasswordSuccess(false);
+
+    if (!currentPassword.trim()) {
+      setPasswordError("Current password is required");
+      return;
+    }
+    if (!newPassword.trim()) {
+      setPasswordError("New password is required");
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordError("Password must be at least 6 characters");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Passwords do not match");
+      return;
+    }
+
+    setChangingPassword(true);
+
+    // Verify current password by re-authenticating
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: profile?.id ? "" : "",
+      password: currentPassword,
+    });
+
+    // Get actual email from user
+    const { data: userData } = await supabase.auth.getUser();
+    const email = userData?.user?.email;
+    if (email) {
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email,
+        password: currentPassword,
+      });
+      if (authError) {
+        setChangingPassword(false);
+        setPasswordError("Current password is incorrect");
+        return;
+      }
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setChangingPassword(false);
+
+    if (error) {
+      setPasswordError(error.message);
+    } else {
+      setPasswordSuccess(true);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setTimeout(() => {
+        setShowPasswordModal(false);
+        setPasswordSuccess(false);
+      }, 1200);
+    }
+  }
+
   const inputStyle = (field: FieldKey) => [
     styles.inputWrapper,
     focusedField === field && styles.inputWrapperFocused,
@@ -116,6 +189,7 @@ export default function EditProfileScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView
+          style={{ flex: 1 }}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -332,10 +406,127 @@ export default function EditProfileScreen() {
                 </View>
               )}
             </View>
+
+            {/* Change Password */}
+            <TouchableOpacity
+              style={styles.changePasswordBtn}
+              onPress={() => {
+                setPasswordError(null);
+                setPasswordSuccess(false);
+                setCurrentPassword("");
+                setNewPassword("");
+                setConfirmPassword("");
+                setShowPasswordModal(true);
+              }}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="lock-closed-outline" size={18} color={COLORS.primaryLight} />
+              <Text style={styles.changePasswordBtnText}>Change Password</Text>
+              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+            </TouchableOpacity>
           </View>
 
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Change Password Modal */}
+      <Modal
+        visible={showPasswordModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPasswordModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowPasswordModal(false)}
+        >
+          <TouchableOpacity activeOpacity={1} style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Change Password</Text>
+
+            <View style={styles.modalField}>
+              <Text style={styles.label}>Current Password</Text>
+              <View style={[styles.inputWrapper, passwordError && styles.inputWrapperError]}>
+                <Ionicons name="lock-closed-outline" size={17} color={COLORS.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter current password"
+                  placeholderTextColor={COLORS.textMuted}
+                  value={currentPassword}
+                  onChangeText={setCurrentPassword}
+                  secureTextEntry={!showCurrentPassword}
+                />
+                <TouchableOpacity onPress={() => setShowCurrentPassword(!showCurrentPassword)}>
+                  <Ionicons name={showCurrentPassword ? "eye-off-outline" : "eye-outline"} size={18} color={COLORS.textMuted} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.modalField}>
+              <Text style={styles.label}>New Password</Text>
+              <View style={[styles.inputWrapper, passwordError && styles.inputWrapperError]}>
+                <Ionicons name="lock-closed-outline" size={17} color={COLORS.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter new password"
+                  placeholderTextColor={COLORS.textMuted}
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  secureTextEntry={!showNewPassword}
+                />
+                <TouchableOpacity onPress={() => setShowNewPassword(!showNewPassword)}>
+                  <Ionicons name={showNewPassword ? "eye-off-outline" : "eye-outline"} size={18} color={COLORS.textMuted} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.modalField}>
+              <Text style={styles.label}>Confirm Password</Text>
+              <View style={[styles.inputWrapper, passwordError && styles.inputWrapperError]}>
+                <Ionicons name="lock-closed-outline" size={17} color={COLORS.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Confirm new password"
+                  placeholderTextColor={COLORS.textMuted}
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  secureTextEntry={!showConfirmPassword}
+                />
+                <TouchableOpacity onPress={() => setShowConfirmPassword(!showConfirmPassword)}>
+                  <Ionicons name={showConfirmPassword ? "eye-off-outline" : "eye-outline"} size={18} color={COLORS.textMuted} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {passwordError ? (
+              <Text style={styles.passwordError}>{passwordError}</Text>
+            ) : null}
+            {passwordSuccess ? (
+              <Text style={styles.passwordSuccess}>Password updated!</Text>
+            ) : null}
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setShowPasswordModal(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSaveBtn, changingPassword && { opacity: 0.5 }]}
+                onPress={handleChangePassword}
+                disabled={changingPassword}
+              >
+                {changingPassword ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.modalSaveText}>Update</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -347,7 +538,7 @@ const styles = StyleSheet.create({
     width: 280, height: 280, borderRadius: 140,
     backgroundColor: "rgba(43,127,232,0.12)",
   },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 60, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 60, paddingBottom: 100 },
   headerRow: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 28,
   },
@@ -430,4 +621,88 @@ const styles = StyleSheet.create({
   primaryButtonDisabled: { opacity: 0.4 },
   gradientButton: { paddingVertical: 16, alignItems: "center", justifyContent: "center" },
   primaryButtonText: { color: "#fff", fontSize: 16, fontWeight: "700", letterSpacing: 0.3 },
+  passwordError: {
+    color: COLORS.error,
+    fontSize: 13,
+    marginTop: 4,
+    marginBottom: 4,
+  },
+  passwordSuccess: {
+    color: COLORS.success,
+    fontSize: 13,
+    marginTop: 4,
+    marginBottom: 4,
+    fontWeight: "500",
+  },
+  changePasswordBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: 24,
+  },
+  changePasswordBtnText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "600",
+    color: COLORS.primaryLight,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 24,
+  },
+  modalContent: {
+    width: "100%",
+    backgroundColor: COLORS.background,
+    borderRadius: 20,
+    padding: 24,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: COLORS.text,
+    marginBottom: 20,
+  },
+  modalField: {
+    marginBottom: 14,
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 8,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: COLORS.textSecondary,
+  },
+  modalSaveBtn: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+  },
+  modalSaveText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#fff",
+  },
 });

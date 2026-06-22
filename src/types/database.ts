@@ -8,6 +8,7 @@ export interface Profile {
   favorite_cuisine: string;
   created_at: string;
   verified?: boolean;
+  is_admin?: boolean;
   recipe_count?: number;
   followers?: number;
   following?: number;

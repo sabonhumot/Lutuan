@@ -34,6 +34,7 @@ interface UserProfile {
   favorite_cuisine: string;
   created_at: string;
   verified?: boolean;
+  is_admin?: boolean;
 }
 
 interface UserRecipe {
@@ -168,6 +169,9 @@ export default function UserProfileScreen() {
 
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Text style={styles.fullName}>{displayName}</Text>
+            {profile.is_admin && (
+              <Ionicons name="shield-checkmark" size={18} color={COLORS.primary} />
+            )}
             {profile.verified && (
               <Ionicons name="checkmark-circle" size={18} color="#2196F3" />
             )}

@@ -26,6 +26,9 @@ export interface RecipeFeedItem {
   comments_count: number;
   is_liked: boolean;
   is_saved: boolean;
+  avg_rating: number;
+  rating_count: number;
+  user_rating: number;
 }
 
 export interface IngredientItem {
@@ -114,6 +117,9 @@ export async function fetchRecipes(
     const savedRecipeIds = new Set<string>();
     const likedCategoriesFrequency: Record<string, number> = {};
 
+    const recipeIds = recipesData.map((r: any) => r.id);
+    const ratingsMap = await fetchRatings(recipeIds, currentUserId);
+
     if (currentUserId) {
       const { data: likesData } = await supabase
         .from("likes")
@@ -154,6 +160,7 @@ export async function fetchRecipes(
     const mappedItems: RecipeFeedItem[] = recipesData.map((item: any) => {
       const likesCount = item.likes?.[0]?.count ?? item.likes?.count ?? 0;
       const commentsCount = item.comments?.[0]?.count ?? item.comments?.count ?? 0;
+      const ratings = ratingsMap.get(item.id) ?? { avg: 0, count: 0, userRating: 0 };
 
       return {
         id: item.id,
@@ -171,6 +178,9 @@ export async function fetchRecipes(
         comments_count: commentsCount,
         is_liked: likedRecipeIds.has(item.id),
         is_saved: savedRecipeIds.has(item.id),
+        avg_rating: ratings.avg,
+        rating_count: ratings.count,
+        user_rating: ratings.userRating,
       };
     });
 
@@ -322,6 +332,9 @@ export async function fetchRecipeDetails(
     const likesCount = recipeData.likes?.[0]?.count ?? recipeData.likes?.count ?? 0;
     const commentsCount = recipeData.comments?.[0]?.count ?? recipeData.comments?.count ?? 0;
 
+    const ratingsData = await fetchRatings([recipeId], currentUserId);
+    const ratings = ratingsData.get(recipeId) ?? { avg: 0, count: 0, userRating: 0 };
+
     const recipe: RecipeFeedItem = {
       id: recipeData.id,
       user_id: recipeData.user_id,
@@ -338,6 +351,9 @@ export async function fetchRecipeDetails(
       comments_count: commentsCount,
       is_liked: isLiked,
       is_saved: isSaved,
+      avg_rating: ratings.avg,
+      rating_count: ratings.count,
+      user_rating: ratings.userRating,
     };
 
     // 3. Fetch ingredients
@@ -510,6 +526,8 @@ export async function searchRecipes(
     // Fetch liked/saved state
     const likedRecipeIds = new Set<string>();
     const savedRecipeIds = new Set<string>();
+    const searchRecipeIds = filtered.map((r: any) => r.id);
+    const searchRatingsMap = await fetchRatings(searchRecipeIds, currentUserId);
 
     if (currentUserId) {
       const { data: likesData } = await supabase
@@ -525,23 +543,29 @@ export async function searchRecipes(
       if (savesData) savesData.forEach((s) => savedRecipeIds.add(s.recipe_id));
     }
 
-    const items: RecipeFeedItem[] = filtered.map((item: any) => ({
-      id: item.id,
-      user_id: item.user_id,
-      title: item.title ?? "Untitled Recipe",
-      description: item.description ?? "",
-      category: item.category ?? "General",
-      difficulty: item.difficulty ?? "Medium",
-      cooking_time: item.cooking_time ?? 0,
-      servings: item.servings ?? 1,
-      image_url: item.image_url,
-      created_at: item.created_at,
-      author: authorsMap.get(item.user_id) ?? null,
-      likes_count: item.likes?.[0]?.count ?? item.likes?.count ?? 0,
-      comments_count: item.comments?.[0]?.count ?? item.comments?.count ?? 0,
-      is_liked: likedRecipeIds.has(item.id),
-      is_saved: savedRecipeIds.has(item.id),
-    }));
+    const items: RecipeFeedItem[] = filtered.map((item: any) => {
+      const ratings = searchRatingsMap.get(item.id) ?? { avg: 0, count: 0, userRating: 0 };
+      return {
+        id: item.id,
+        user_id: item.user_id,
+        title: item.title ?? "Untitled Recipe",
+        description: item.description ?? "",
+        category: item.category ?? "General",
+        difficulty: item.difficulty ?? "Medium",
+        cooking_time: item.cooking_time ?? 0,
+        servings: item.servings ?? 1,
+        image_url: item.image_url,
+        created_at: item.created_at,
+        author: authorsMap.get(item.user_id) ?? null,
+        likes_count: item.likes?.[0]?.count ?? item.likes?.count ?? 0,
+        comments_count: item.comments?.[0]?.count ?? item.comments?.count ?? 0,
+        is_liked: likedRecipeIds.has(item.id),
+        is_saved: savedRecipeIds.has(item.id),
+        avg_rating: ratings.avg,
+        rating_count: ratings.count,
+        user_rating: ratings.userRating,
+      };
+    });
 
     return { data: items, error: null };
   } catch (err: any) {
@@ -582,23 +606,32 @@ export async function fetchSavedRecipes(
     const userIds = [...new Set(recipesData.map((r: any) => r.user_id).filter(Boolean))];
     const authorsMap = await fetchAuthors(userIds);
 
-    const items: RecipeFeedItem[] = recipesData.map((item: any) => ({
-      id: item.id,
-      user_id: item.user_id,
-      title: item.title ?? "Untitled Recipe",
-      description: item.description ?? "",
-      category: item.category ?? "General",
-      difficulty: item.difficulty ?? "Medium",
-      cooking_time: item.cooking_time ?? 0,
-      servings: item.servings ?? 1,
-      image_url: item.image_url,
-      created_at: item.created_at,
-      author: authorsMap.get(item.user_id) ?? null,
-      likes_count: item.likes?.[0]?.count ?? item.likes?.count ?? 0,
-      comments_count: item.comments?.[0]?.count ?? item.comments?.count ?? 0,
-      is_liked: false,
-      is_saved: true,
-    }));
+    const recipeIdList = recipesData.map((r: any) => r.id);
+    const ratingsMap = await fetchRatings(recipeIdList, userId);
+
+    const items: RecipeFeedItem[] = recipesData.map((item: any) => {
+      const ratings = ratingsMap.get(item.id) ?? { avg: 0, count: 0, userRating: 0 };
+      return {
+        id: item.id,
+        user_id: item.user_id,
+        title: item.title ?? "Untitled Recipe",
+        description: item.description ?? "",
+        category: item.category ?? "General",
+        difficulty: item.difficulty ?? "Medium",
+        cooking_time: item.cooking_time ?? 0,
+        servings: item.servings ?? 1,
+        image_url: item.image_url,
+        created_at: item.created_at,
+        author: authorsMap.get(item.user_id) ?? null,
+        likes_count: item.likes?.[0]?.count ?? item.likes?.count ?? 0,
+        comments_count: item.comments?.[0]?.count ?? item.comments?.count ?? 0,
+        is_liked: false,
+        is_saved: true,
+        avg_rating: ratings.avg,
+        rating_count: ratings.count,
+        user_rating: ratings.userRating,
+      };
+    });
 
     return { data: items, error: null };
   } catch (err: any) {
@@ -663,6 +696,170 @@ export async function deleteComment(
     return { error: null };
   } catch (err: any) {
     return { error: err.message ?? "Failed to delete comment" };
+  }
+}
+
+export async function updateRecipe(
+  recipeId: string,
+  updates: {
+    title?: string;
+    description?: string;
+    category?: string;
+    difficulty?: string;
+    cooking_time?: number;
+    servings?: number;
+    image_url?: string | null;
+  },
+  ingredients?: string[],
+  instructions?: string[]
+): Promise<{ error: string | null }> {
+  try {
+    const { error: recipeError } = await supabase
+      .from("recipes")
+      .update(updates)
+      .eq("id", recipeId);
+    if (recipeError) throw recipeError;
+
+    if (ingredients) {
+      await supabase.from("ingredients").delete().eq("recipe_id", recipeId);
+      const rows = ingredients.filter((i) => i.trim()).map((ing) => ({
+        recipe_id: recipeId,
+        ingredient: ing.trim(),
+        quantity: null,
+      }));
+      if (rows.length > 0) {
+        const { error: ingError } = await supabase.from("ingredients").insert(rows);
+        if (ingError) throw ingError;
+      }
+    }
+
+    if (instructions) {
+      await supabase.from("instructions").delete().eq("recipe_id", recipeId);
+      const rows = instructions.filter((i) => i.trim()).map((inst, i) => ({
+        recipe_id: recipeId,
+        step_number: i + 1,
+        instruction: inst.trim(),
+      }));
+      if (rows.length > 0) {
+        const { error: instError } = await supabase.from("instructions").insert(rows);
+        if (instError) throw instError;
+      }
+    }
+
+    return { error: null };
+  } catch (err: any) {
+    return { error: err.message ?? "Failed to update recipe" };
+  }
+}
+
+export async function deleteRecipe(
+  recipeId: string
+): Promise<{ error: string | null }> {
+  try {
+    await supabase.from("ingredients").delete().eq("recipe_id", recipeId);
+    await supabase.from("instructions").delete().eq("recipe_id", recipeId);
+    await supabase.from("comments").delete().eq("recipe_id", recipeId);
+    await supabase.from("likes").delete().eq("recipe_id", recipeId);
+    await supabase.from("saved_recipes").delete().eq("recipe_id", recipeId);
+    await supabase.from("ratings").delete().eq("recipe_id", recipeId);
+
+    const { error } = await supabase.from("recipes").delete().eq("id", recipeId);
+    if (error) throw error;
+    return { error: null };
+  } catch (err: any) {
+    return { error: err.message ?? "Failed to delete recipe" };
+  }
+}
+
+export async function submitRating(
+  recipeId: string,
+  userId: string,
+  rating: number
+): Promise<{ error: string | null }> {
+  try {
+    const { error } = await supabase
+      .from("ratings")
+      .upsert(
+        { recipe_id: recipeId, user_id: userId, rating },
+        { onConflict: "user_id,recipe_id" }
+      );
+    if (error) throw error;
+    return { error: null };
+  } catch (err: any) {
+    return { error: err.message ?? "Failed to submit rating" };
+  }
+}
+
+export async function fetchRatings(
+  recipeIds: string[],
+  currentUserId?: string
+): Promise<Map<string, { avg: number; count: number; userRating: number }>> {
+  const result = new Map<string, { avg: number; count: number; userRating: number }>();
+
+  if (recipeIds.length === 0) return result;
+
+  const { data } = await supabase
+    .from("ratings")
+    .select("recipe_id, rating, user_id")
+    .in("recipe_id", recipeIds);
+
+  if (!data || data.length === 0) {
+    recipeIds.forEach((id) => result.set(id, { avg: 0, count: 0, userRating: 0 }));
+    return result;
+  }
+
+  const grouped: Record<string, { total: number; count: number; userRating: number }> = {};
+  for (const r of data) {
+    if (!grouped[r.recipe_id]) grouped[r.recipe_id] = { total: 0, count: 0, userRating: 0 };
+    grouped[r.recipe_id].total += r.rating;
+    grouped[r.recipe_id].count += 1;
+    if (currentUserId && r.user_id === currentUserId) {
+      grouped[r.recipe_id].userRating = r.rating;
+    }
+  }
+
+  for (const id of recipeIds) {
+    const g = grouped[id];
+    result.set(id, {
+      avg: g ? Math.round((g.total / g.count) * 10) / 10 : 0,
+      count: g?.count ?? 0,
+      userRating: g?.userRating ?? 0,
+    });
+  }
+
+  return result;
+}
+
+export type RatingBreakdown = { star: number; count: number; percentage: number }[];
+
+export async function fetchRatingBreakdown(
+  recipeId: string
+): Promise<{ data: RatingBreakdown; error: string | null }> {
+  try {
+    const { data, error } = await supabase
+      .from("ratings")
+      .select("rating")
+      .eq("recipe_id", recipeId);
+
+    if (error) throw error;
+
+    const total = data?.length ?? 0;
+    const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    if (data) {
+      for (const r of data) {
+        counts[r.rating] = (counts[r.rating] || 0) + 1;
+      }
+    }
+
+    const breakdown: RatingBreakdown = [1, 2, 3, 4, 5].map((star) => ({
+      star,
+      count: counts[star],
+      percentage: total > 0 ? Math.round((counts[star] / total) * 100) : 0,
+    }));
+
+    return { data: breakdown, error: null };
+  } catch (err: any) {
+    return { data: [], error: err.message ?? "Failed to load ratings" };
   }
 }
 

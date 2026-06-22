@@ -59,15 +59,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function fetchProfile(userId: string) {
     try {
-      const { data, error } = await supabase
+      const { data: profileData, error: profileError } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", userId)
         .maybeSingle();
 
-      if (error) throw error;
-      console.log("Fetched profile:", JSON.stringify(data));
-      setProfile(data);
+      if (profileError) throw profileError;
+
+      const { data: userData } = await supabase
+        .from("users")
+        .select("is_admin, verified")
+        .eq("id", userId)
+        .maybeSingle();
+
+      setProfile({ ...profileData, is_admin: userData?.is_admin ?? false, verified: userData?.verified ?? false });
     } catch (err) {
       console.error("Error fetching profile:", err);
     } finally {

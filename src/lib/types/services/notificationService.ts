@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 
-export type NotificationType = "recipe_liked" | "recipe_commented" | "new_follower";
+export type NotificationType = "recipe_liked" | "recipe_commented" | "new_follower" | "recipe_rated";
 
 export interface NotificationItem {
   id: string;

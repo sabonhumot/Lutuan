@@ -71,6 +71,15 @@ export default function RecipeCard({ recipe, onToggleLike, onToggleSave }: Recip
 
         <Text style={styles.timestamp}>{timeAgo(recipe.created_at)}</Text>
 
+        {/* Rating */}
+        {recipe.rating_count > 0 && (
+          <View style={styles.ratingRow}>
+            <Ionicons name="star" size={13} color="#F59E0B" />
+            <Text style={styles.ratingText}>{recipe.avg_rating}</Text>
+            <Text style={styles.ratingCount}>({recipe.rating_count})</Text>
+          </View>
+        )}
+
         {/* Actions */}
         <View style={styles.actions}>
           <TouchableOpacity
@@ -168,6 +177,21 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     marginBottom: 8,
+  },
+  ratingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginBottom: 8,
+  },
+  ratingText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: COLORS.text,
+  },
+  ratingCount: {
+    fontSize: 11,
+    color: COLORS.textMuted,
   },
   metaRow: {
     flexDirection: "row",

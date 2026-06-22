@@ -12,7 +12,7 @@ const iconMap: Record<string, { icon: string; iconOutline: string; label: string
 };
 
 function CustomTabBar({ state, navigation }: BottomTabBarProps) {
-  const visibleRoutes = state.routes.filter((r) => r.name !== "edit-profile");
+  const visibleRoutes = state.routes.filter((r) => r.name !== "edit-profile" && r.name !== "notifications");
 
   return (
     <View style={styles.tabBarContainer}>
@@ -74,59 +74,59 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   tabBarContainer: {
     position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: Platform.OS === "ios" ? 88 : 68,
+    bottom: Platform.OS === "ios" ? 20 : 12,
+    left: 16,
+    right: 16,
+    height: Platform.OS === "ios" ? 56 : 52,
+    borderRadius: 20,
   },
   tabBarBackground: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: COLORS.backgroundMid,
-    opacity: 0.96,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.surfaceBorder,
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 0,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 10,
   },
   tabBarInner: {
     flex: 1,
     flexDirection: "row",
-    alignItems: "flex-start",
-    paddingTop: 10,
-    paddingBottom: Platform.OS === "ios" ? 28 : 10,
-    paddingHorizontal: 8,
+    alignItems: "center",
+    justifyContent: "space-around",
+    paddingHorizontal: 4,
   },
   tabItem: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
+    paddingVertical: 2,
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "600",
-    marginTop: 2,
   },
   fab: {
     position: "absolute",
     left: "50%",
-    marginLeft: -28,
-    bottom: Platform.OS === "ios" ? 34 : 16,
+    marginLeft: -32,
+    top: -22,
   },
   fabInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 66,
+    height: 66,
+    borderRadius: 34,
     backgroundColor: COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 8,
   },
 });

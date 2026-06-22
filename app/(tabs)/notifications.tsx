@@ -31,6 +31,8 @@ function getNotificationText(type: string): string {
       return "commented on your recipe";
     case "new_follower":
       return "started following you";
+    case "recipe_rated":
+      return "rated your recipe";
     default:
       return "";
   }
@@ -44,6 +46,8 @@ function getNotificationIcon(type: string): string {
       return "chatbubble";
     case "new_follower":
       return "person-add";
+    case "recipe_rated":
+      return "star";
     default:
       return "notifications";
   }
@@ -57,6 +61,8 @@ function getNotificationIconColor(type: string): string {
       return COLORS.primaryLight;
     case "new_follower":
       return "#2196F3";
+    case "recipe_rated":
+      return "#F59E0B";
     default:
       return COLORS.textMuted;
   }

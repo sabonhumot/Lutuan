@@ -217,8 +217,21 @@ export default function LoginScreen() {
             {/* Divider */}
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>or</Text>
+              <Text style={styles.dividerText}>or continue with</Text>
               <View style={styles.dividerLine} />
+            </View>
+
+            {/* Social Login Buttons */}
+            <View style={styles.socialRow}>
+              <TouchableOpacity style={styles.socialBtn} activeOpacity={0.7}>
+                <Ionicons name="logo-apple" size={22} color={COLORS.text} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.socialBtn} activeOpacity={0.7}>
+                <Ionicons name="logo-google" size={20} color="#DB4437" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.socialBtn} activeOpacity={0.7}>
+                <Ionicons name="logo-facebook" size={20} color="#1877F2" />
+              </TouchableOpacity>
             </View>
 
             {/* Register Link */}
@@ -388,6 +401,23 @@ const styles = StyleSheet.create({
   dividerText: {
     color: COLORS.textMuted,
     fontSize: 13,
+    marginHorizontal: 12,
+  },
+  socialRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 16,
+    marginBottom: 24,
+  },
+  socialBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+    alignItems: "center",
+    justifyContent: "center",
   },
   registerRow: {
     flexDirection: "row",

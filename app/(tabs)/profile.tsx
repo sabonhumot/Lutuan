@@ -8,6 +8,7 @@ import {
   Image,
   ActivityIndicator,
   Alert,
+  Dimensions,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -20,6 +21,20 @@ import { supabase } from "@/lib/supabase";
 import FollowButton from "@/components/FollowButton";
 import { getFollowCounts, isFollowing } from "@/lib/types/services/followService";
 
+const SCREEN_WIDTH = Dimensions.get("window").width;
+const TILE_GAP = 8;
+const TILE_SIZE = (SCREEN_WIDTH - 40 - TILE_GAP) / 2;
+
+interface UserRecipe {
+  id: string;
+  title: string;
+  image_url: string | null;
+  category: string;
+  difficulty: string;
+  cooking_time: number;
+  likes_count: number;
+}
+
 export default function ProfileScreen() {
   const { user, profile, signOut } = useAuth();
   const params = useLocalSearchParams<{ userId?: string }>();
@@ -30,6 +45,9 @@ export default function ProfileScreen() {
   const [isFollowingUser, setIsFollowingUser] = useState(false);
   const [loadingFollow, setLoadingFollow] = useState(true);
   const [isVerified, setIsVerified] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [recipes, setRecipes] = useState<UserRecipe[]>([]);
+  const [showAllRecipes, setShowAllRecipes] = useState(false);
 
   const isOwnProfile = !params.userId || params.userId === user?.id;
   const profileUserId = params.userId || user?.id;
@@ -49,10 +67,33 @@ export default function ProfileScreen() {
 
     const { data: userData } = await supabase
       .from("users")
-      .select("verified")
+      .select("verified, is_admin")
       .eq("id", profileUserId)
       .maybeSingle();
-    if (userData) setIsVerified(userData.verified ?? false);
+    if (userData) {
+      setIsVerified(userData.verified ?? false);
+      setIsAdmin(userData.is_admin ?? false);
+    }
+
+    const { data: recipesData } = await supabase
+      .from("recipes")
+      .select("id, title, image_url, category, difficulty, cooking_time, likes(count)")
+      .eq("user_id", profileUserId)
+      .order("created_at", { ascending: false });
+
+    if (recipesData) {
+      setRecipes(
+        recipesData.map((r: any) => ({
+          id: r.id,
+          title: r.title ?? "Untitled",
+          image_url: r.image_url,
+          category: r.category ?? "",
+          difficulty: r.difficulty ?? "",
+          cooking_time: r.cooking_time ?? 0,
+          likes_count: r.likes?.[0]?.count ?? r.likes?.count ?? 0,
+        }))
+      );
+    }
 
     if (!isOwnProfile && user?.id) {
       const following = await isFollowing(user.id, profileUserId);
@@ -186,6 +227,9 @@ export default function ProfileScreen() {
 
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Text style={styles.fullName}>{[profile.first_name, profile.last_name].filter(Boolean).join(" ") || "No name set"}</Text>
+            {isAdmin && (
+              <Ionicons name="shield-checkmark" size={18} color={COLORS.primary} />
+            )}
             {isVerified && (
               <Ionicons name="checkmark-circle" size={18} color="#2196F3" />
             )}
@@ -248,6 +292,71 @@ export default function ProfileScreen() {
           </View>
         ) : null}
 
+        {/* My Recipes */}
+        <View style={styles.recipesSection}>
+          <Text style={styles.sectionTitle}>My Recipes</Text>
+          {recipes.length === 0 ? (
+            <View style={styles.emptyRecipes}>
+              <Ionicons name="restaurant-outline" size={32} color={COLORS.textMuted} />
+              <Text style={styles.emptyRecipesText}>No recipes yet</Text>
+            </View>
+          ) : (
+            <>
+              <View style={styles.tileGrid}>
+                {(showAllRecipes ? recipes : recipes.slice(0, 2)).map((recipe) => (
+                  <TouchableOpacity
+                    key={recipe.id}
+                    style={styles.tile}
+                    onPress={() => router.push(`/recipe/${recipe.id}`)}
+                    activeOpacity={0.8}
+                  >
+                    {recipe.image_url ? (
+                      <Image source={{ uri: recipe.image_url }} style={styles.tileImage} />
+                    ) : (
+                      <LinearGradient
+                        colors={[COLORS.primary, COLORS.primaryLight]}
+                        style={styles.tileImage}
+                      >
+                        <Ionicons name="restaurant-outline" size={28} color="#fff" />
+                      </LinearGradient>
+                    )}
+                    <View style={styles.tileOverlay}>
+                      <View style={styles.tileDifficulty}>
+                        <Text style={styles.tileDifficultyText}>{recipe.difficulty}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.tileContent}>
+                      <Text style={styles.tileTitle} numberOfLines={1}>{recipe.title}</Text>
+                      <View style={styles.tileMeta}>
+                        <Ionicons name="heart" size={12} color={COLORS.error} />
+                        <Text style={styles.tileMetaText}>{recipe.likes_count}</Text>
+                        <Ionicons name="time-outline" size={12} color={COLORS.textMuted} style={{ marginLeft: 6 }} />
+                        <Text style={styles.tileMetaText}>{recipe.cooking_time}m</Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              {recipes.length > 2 && (
+                <TouchableOpacity
+                  style={styles.seeMoreBtn}
+                  onPress={() => setShowAllRecipes(!showAllRecipes)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.seeMoreText}>
+                    {showAllRecipes ? "Show less" : `See all ${recipes.length} recipes`}
+                  </Text>
+                  <Ionicons
+                    name={showAllRecipes ? "chevron-up" : "chevron-down"}
+                    size={14}
+                    color={COLORS.primaryLight}
+                  />
+                </TouchableOpacity>
+              )}
+            </>
+          )}
+        </View>
+
         {/* Account Info */}
         <View style={styles.infoCard}>
           <Text style={styles.infoCardTitle}>Account</Text>
@@ -289,6 +398,24 @@ export default function ProfileScreen() {
         </View>
 
         {/* Actions */}
+        {isAdmin && (
+          <View style={styles.actionsCard}>
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => router.push("/admin")}
+              activeOpacity={0.7}
+            >
+              <View style={styles.actionLeft}>
+                <View style={[styles.actionIcon, { backgroundColor: "rgba(140,88,53,0.12)" }]}>
+                  <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.primary} />
+                </View>
+                <Text style={[styles.actionText, { color: COLORS.primary }]}>Admin Panel</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={styles.actionsCard}>
           <TouchableOpacity
             style={styles.actionRow}
@@ -383,6 +510,30 @@ const styles = StyleSheet.create({
   },
   bioLabel: { fontSize: 12, fontWeight: "700", color: COLORS.textMuted, marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.8 },
   bioText: { fontSize: 14, color: COLORS.textSecondary, lineHeight: 22 },
+  recipesSection: { marginTop: 8, marginBottom: 16 },
+  sectionTitle: { fontSize: 17, fontWeight: "700", color: COLORS.text, marginBottom: 14 },
+  emptyRecipes: { alignItems: "center", paddingVertical: 32, gap: 8 },
+  emptyRecipesText: { fontSize: 14, color: COLORS.textMuted },
+  tileGrid: { flexDirection: "row", flexWrap: "wrap", gap: TILE_GAP },
+  tile: {
+    width: TILE_SIZE, backgroundColor: COLORS.surface, borderRadius: 14,
+    borderWidth: 1, borderColor: COLORS.surfaceBorder, overflow: "hidden",
+  },
+  tileImage: { width: "100%", height: TILE_SIZE * 0.7 },
+  tileOverlay: { position: "absolute", top: 8, right: 8 },
+  tileDifficulty: {
+    backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8,
+  },
+  tileDifficultyText: { color: "#fff", fontSize: 10, fontWeight: "600" },
+  tileContent: { padding: 10 },
+  tileTitle: { fontSize: 13, fontWeight: "700", color: COLORS.text, marginBottom: 4 },
+  tileMeta: { flexDirection: "row", alignItems: "center" },
+  tileMetaText: { fontSize: 11, color: COLORS.textMuted, fontWeight: "500", marginLeft: 3 },
+  seeMoreBtn: {
+    flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 4, marginTop: 12, paddingVertical: 8,
+  },
+  seeMoreText: { fontSize: 13, fontWeight: "600", color: COLORS.primaryLight },
   infoCard: {
     backgroundColor: COLORS.surface, borderRadius: 16,
     borderWidth: 1, borderColor: COLORS.surfaceBorder,
